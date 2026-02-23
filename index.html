@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sunset Sonata — Atmospheric Scattering Simulation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            /* Dark theme (default) */
+            --bg-primary: #0a0a0a;
+            --bg-secondary: rgba(10, 10, 10, 0.85);
+            --bg-tertiary: rgba(20, 20, 20, 0.6);
+            --text-primary: #a0a0a0;
+            --text-secondary: #7a8a9a;
+            --text-tertiary: #6a7a8a;
+            --text-quaternary: #5a6a7a;
+            --border-color: rgba(100, 120, 140, 0.2);
+            --border-hover: rgba(100, 140, 180, 0.4);
+            --accent: #6a8a9a;
+            --accent-hover: #8a9aaa;
+            --canvas-bg: #000;
+            --overlay-text: rgba(150, 160, 170, 0.6);
+        }
+
+        body.bright-theme {
+            /* Bright theme */
+            --bg-primary: #fff5e6;
+            --bg-secondary: rgba(255, 245, 230, 0.95);
+            --bg-tertiary: rgba(255, 250, 240, 0.8);
+            --text-primary: #3a2a1a;
+            --text-secondary: #5a4a3a;
+            --text-tertiary: #6a5a4a;
+            --text-quaternary: #7a6a5a;
+            --border-color: rgba(255, 150, 100, 0.3);
+            --border-hover: rgba(255, 120, 80, 0.6);
+            --accent: #ff8c5a;
+            --accent-hover: #ff7040;
+            --canvas-bg: #fff8f0;
+            --overlay-text: rgba(200, 100, 50, 0.7);
+        }
+
+        body {
+            font-family: 'Courier New', 'Monaco', 'Menlo', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+
+        .panel {
+            width: 240px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            overflow-y: auto;
+            backdrop-filter: blur(10px);
+            transition: background 0.3s ease, border-color 0.3s ease;
+        }
+
+        .panel::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .panel::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .panel::-webkit-scrollbar-thumb {
+            background: rgba(100, 120, 140, 0.3);
+            border-radius: 2px;
+        }
+
+        .panel h2 {
+            font-size: 11px;
+            font-weight: normal;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-tertiary);
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+            transition: color 0.3s ease, border-color 0.3s ease;
+        }
+
+        .control-group {
+            margin-bottom: 24px;
+        }
+
+        .control-label {
+            font-size: 10px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            display: block;
+            text-transform: lowercase;
+            letter-spacing: 1px;
+            transition: color 0.3s ease;
+        }
+
+        .control-value {
+            font-size: 9px;
+            color: var(--text-quaternary);
+            margin-top: 4px;
+            font-family: monospace;
+            transition: color 0.3s ease;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 2px;
+            background: var(--border-color);
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+            transition: background 0.3s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 8px;
+            height: 8px;
+            background: var(--accent);
+            cursor: pointer;
+            border-radius: 50%;
+            transition: background 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            background: var(--accent-hover);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 8px;
+            height: 8px;
+            background: var(--accent);
+            cursor: pointer;
+            border: none;
+            border-radius: 50%;
+        }
+
+        input[type="number"],
+        input[type="text"],
+        select {
+            width: 100%;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 6px 8px;
+            font-family: monospace;
+            font-size: 10px;
+            margin-top: 4px;
+            transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+        }
+
+        input[type="number"]:focus,
+        input[type="text"]:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--border-hover);
+        }
+
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            background: var(--canvas-bg);
+            transition: background 0.3s ease;
+        }
+
+        #sunsetCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .info-overlay {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 9px;
+            color: var(--overlay-text);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            pointer-events: none;
+            transition: color 0.3s ease;
+        }
+
+        .audio-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .audio-button {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 8px 16px;
+            font-family: monospace;
+            font-size: 9px;
+            text-transform: lowercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .audio-button:hover {
+            background: var(--bg-secondary);
+            border-color: var(--border-hover);
+            color: var(--text-primary);
+        }
+
+        .audio-button.active {
+            background: var(--bg-secondary);
+            border-color: var(--accent);
+            color: var(--text-primary);
+        }
+
+        .theme-toggle {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 8px 16px;
+            font-family: monospace;
+            font-size: 9px;
+            text-transform: lowercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .theme-toggle:hover {
+            background: var(--bg-secondary);
+            border-color: var(--border-hover);
+        }
+
+        .audio-info {
+            font-size: 8px;
+            color: var(--text-quaternary);
+            text-transform: lowercase;
+            letter-spacing: 1px;
+            font-family: monospace;
+            transition: color 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="panel" id="leftPanel">
+        <h2>Atmospheric</h2>
+        
+        <div class="control-group">
+            <label class="control-label">particle density</label>
+            <input type="range" id="particleDensity" min="0.1" max="5.0" step="0.01" value="1.0">
+            <div class="control-value" id="particleDensityValue">1.00</div>
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">particle size mean</label>
+            <input type="range" id="particleSizeMean" min="0.01" max="2.0" step="0.01" value="0.5">
+            <div class="control-value" id="particleSizeMeanValue">0.50</div>
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">size distribution</label>
+            <input type="range" id="particleSizeSpread" min="0.1" max="3.0" step="0.01" value="1.0">
+            <div class="control-value" id="particleSizeSpreadValue">1.00</div>
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">optical thickness</label>
+            <input type="range" id="opticalThickness" min="0.1" max="10.0" step="0.1" value="2.0">
+            <div class="control-value" id="opticalThicknessValue">2.00</div>
+        </div>
+
+        <h2 style="margin-top: 30px;">Spectral</h2>
+        
+        <div class="control-group">
+            <label class="control-label">red intensity</label>
+            <input type="range" id="redIntensity" min="0.0" max="2.0" step="0.01" value="1.0">
+            <div class="control-value" id="redIntensityValue">1.00</div>
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">green intensity</label>
+            <input type="range" id="greenIntensity" min="0.0" max="2.0" step="0.01" value="1.0">
+            <div class="control-value" id="greenIntensityValue">1.00</div>
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">blue intensity</label>
+            <input type="range" id="blueIntensity" min="0.0" max="2.0" step="0.01" value="1.0">
+            <div class="control-value" id="blueIntensityValue">1.00</div>
+        </div>
+    </div>
+
+    <div class="canvas-container">
+        <canvas id="sunsetCanvas"></canvas>
+        <div class="info-overlay">SUNSET SONATA</div>
+        <div class="audio-controls">
+            <button class="audio-button" id="playButton">play</button>
+            <div class="audio-info" id="audioInfo">audio: off</div>
+            <a href="manual/index.html" class="audio-button" style="text-decoration: none;">manual</a>
+            <button class="audio-button theme-toggle" id="themeToggle">bright</button>
+        </div>
+    </div>
+
+    <div class="panel" id="rightPanel">
+        <h2>Geographic</h2>
+        
+        <div class="control-group">
+            <label class="control-label">latitude</label>
+            <input type="number" id="latitude" min="-90" max="90" step="0.1" value="40.0">
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">longitude</label>
+            <input type="number" id="longitude" min="-180" max="180" step="0.1" value="-74.0">
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">sun elevation</label>
+            <input type="range" id="sunElevation" min="-10" max="90" step="0.5" value="-2.0">
+            <div class="control-value" id="sunElevationValue">-2.0°</div>
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">sun azimuth</label>
+            <input type="range" id="sunAzimuth" min="0" max="360" step="1" value="270">
+            <div class="control-value" id="sunAzimuthValue">270°</div>
+        </div>
+
+        <h2 style="margin-top: 30px;">Presets</h2>
+        
+        <div class="control-group">
+            <label class="control-label">season</label>
+            <select id="season">
+                <option value="spring">spring</option>
+                <option value="summer">summer</option>
+                <option value="autumn">autumn</option>
+                <option value="winter">winter</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">weather</label>
+            <select id="weather">
+                <option value="clear">clear</option>
+                <option value="hazy">hazy</option>
+                <option value="polluted">polluted</option>
+                <option value="pristine">pristine</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">time of day</label>
+            <input type="range" id="timeOfDay" min="0" max="1" step="0.01" value="0.5">
+            <div class="control-value" id="timeOfDayValue">sunset</div>
+        </div>
+    </div>
+
+    <script>
+        // WebGL Setup
+        const canvas = document.getElementById('sunsetCanvas');
+        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+        
+        if (!gl) {
+            alert('WebGL not supported');
+        }
+
+        // Resize canvas
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            gl.viewport(0, 0, canvas.width, canvas.height);
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Shader sources
+        const vertexShaderSource = `
+            attribute vec2 a_position;
+            varying vec2 v_uv;
+            
+            void main() {
+                v_uv = a_position * 0.5 + 0.5;
+                gl_Position = vec4(a_position, 0.0, 1.0);
+            }
+        `;
+
+        const fragmentShaderSource = `
+            precision highp float;
+            
+            uniform float u_particleDensity;
+            uniform float u_particleSizeMean;
+            uniform float u_particleSizeSpread;
+            uniform float u_opticalThickness;
+            uniform vec3 u_spectralLUT;
+            uniform float u_sunElevation;
+            uniform float u_sunAzimuth;
+            uniform vec2 u_resolution;
+            uniform float u_time;
+            
+            varying vec2 v_uv;
+            
+            // Henyey–Greenstein phase function
+            float henyeyGreenstein(float cosTheta, float g) {
+                float g2 = g * g;
+                return (1.0 - g2) / (4.0 * 3.14159265 * pow(1.0 + g2 - 2.0 * g * cosTheta, 1.5));
+            }
+            
+            // Atmospheric scattering approximation
+            vec3 atmosphericScattering(vec3 viewDir, vec3 sunDir, float density, float thickness) {
+                float cosTheta = dot(viewDir, sunDir);
+                
+                // Henyey–Greenstein with asymmetry parameter based on particle size
+                float g = clamp(u_particleSizeMean - 0.5, -0.9, 0.9);
+                float phase = henyeyGreenstein(cosTheta, g);
+                
+                // Optical depth approximation
+                float opticalDepth = thickness * density;
+                
+                // Rayleigh-like scattering for small particles (blue sky)
+                float rayleigh = pow(max(0.0, viewDir.y), 0.5) * 0.3;
+                
+                // Mie-like scattering for larger particles (red sunset)
+                float mie = phase * opticalDepth;
+                
+                // Wavelength-dependent scattering
+                // Shorter wavelengths scatter more (blue), longer wavelengths less (red)
+                vec3 scattering = vec3(
+                    rayleigh * 0.1 + mie * 2.0,  // Red: less scattering, more transmission
+                    rayleigh * 0.3 + mie * 1.5,  // Green: moderate
+                    rayleigh * 0.5 + mie * 1.0   // Blue: more scattering
+                );
+                
+                // Apply spectral LUT
+                scattering *= u_spectralLUT;
+                
+                // Exponential attenuation
+                float attenuation = exp(-opticalDepth * (1.0 - viewDir.y) * 0.5);
+                
+                return scattering * attenuation;
+            }
+            
+            void main() {
+                vec2 uv = v_uv;
+                vec2 center = vec2(0.5, 0.3);
+                
+                // Convert UV to world space direction
+                vec2 coord = (uv - center) * 2.0;
+                float aspect = u_resolution.x / u_resolution.y;
+                coord.x *= aspect;
+                
+                // View direction (normalized)
+                vec3 viewDir = normalize(vec3(coord.x, coord.y, 1.0));
+                
+                // Sun direction from elevation and azimuth
+                float sunElRad = radians(u_sunElevation);
+                float sunAzRad = radians(u_sunAzimuth);
+                vec3 sunDir = normalize(vec3(
+                    cos(sunElRad) * sin(sunAzRad),
+                    sin(sunElRad),
+                    cos(sunElRad) * cos(sunAzRad)
+                ));
+                
+                // Calculate sky color
+                vec3 skyColor = atmosphericScattering(
+                    viewDir,
+                    sunDir,
+                    u_particleDensity,
+                    u_opticalThickness
+                );
+                
+                // Ground (below horizon)
+                float horizonY = 0.3;
+                if (uv.y < horizonY) {
+                    float groundFade = smoothstep(horizonY - 0.15, horizonY, uv.y);
+                    
+                    // Ground color influenced by atmospheric scattering
+                    // Use a downward view direction for ground reflection
+                    vec3 groundViewDir = normalize(vec3(coord.x, -abs(coord.y), 1.0));
+                    vec3 groundScattering = atmosphericScattering(
+                        groundViewDir,
+                        sunDir,
+                        u_particleDensity * 0.5,
+                        u_opticalThickness * 0.3
+                    );
+                    
+                    // Darker base for ground, but still responsive to atmosphere
+                    vec3 groundColor = groundScattering * 0.2 + vec3(0.02, 0.02, 0.03);
+                    
+                    // Blend with sky color near horizon
+                    skyColor = mix(groundColor, skyColor, groundFade);
+                }
+                
+                // Sun disk
+                vec3 sunColor = vec3(1.0, 0.9, 0.7);
+                float sunSize = 0.03;
+                float sunDist = distance(uv, vec2(0.5 + (sunDir.x * 0.3), horizonY + (sunDir.y * 0.2)));
+                if (sunDist < sunSize && u_sunElevation > -5.0) {
+                    float sunIntensity = 1.0 - (sunDist / sunSize);
+                    skyColor = mix(skyColor, sunColor, sunIntensity * 0.8);
+                }
+                
+                // Tone mapping
+                skyColor = skyColor / (skyColor + vec3(1.0));
+                skyColor = pow(skyColor, vec3(1.0 / 2.2));
+                
+                gl_FragColor = vec4(skyColor, 1.0);
+            }
+        `;
+
+        // Compile shader
+        function compileShader(source, type) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                console.error('Shader compile error:', gl.getShaderInfoLog(shader));
+                gl.deleteShader(shader);
+                return null;
+            }
+            
+            return shader;
+        }
+
+        // Create program
+        const vertexShader = compileShader(vertexShaderSource, gl.VERTEX_SHADER);
+        const fragmentShader = compileShader(fragmentShaderSource, gl.FRAGMENT_SHADER);
+        const program = gl.createProgram();
+        gl.attachShader(program, vertexShader);
+        gl.attachShader(program, fragmentShader);
+        gl.linkProgram(program);
+
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+            console.error('Program link error:', gl.getProgramInfoLog(program));
+        }
+
+        gl.useProgram(program);
+
+        // Setup geometry (fullscreen quad)
+        const positionBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+            -1, -1,
+             1, -1,
+            -1,  1,
+            -1,  1,
+             1, -1,
+             1,  1
+        ]), gl.STATIC_DRAW);
+
+        const positionLocation = gl.getAttribLocation(program, 'a_position');
+        gl.enableVertexAttribArray(positionLocation);
+        gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+
+        // Get uniform locations
+        const uniforms = {
+            particleDensity: gl.getUniformLocation(program, 'u_particleDensity'),
+            particleSizeMean: gl.getUniformLocation(program, 'u_particleSizeMean'),
+            particleSizeSpread: gl.getUniformLocation(program, 'u_particleSizeSpread'),
+            opticalThickness: gl.getUniformLocation(program, 'u_opticalThickness'),
+            spectralLUT: gl.getUniformLocation(program, 'u_spectralLUT'),
+            sunElevation: gl.getUniformLocation(program, 'u_sunElevation'),
+            sunAzimuth: gl.getUniformLocation(program, 'u_sunAzimuth'),
+            resolution: gl.getUniformLocation(program, 'u_resolution'),
+            time: gl.getUniformLocation(program, 'u_time')
+        };
+
+        // Parameter state
+        const params = {
+            particleDensity: 1.0,
+            particleSizeMean: 0.5,
+            particleSizeSpread: 1.0,
+            opticalThickness: 2.0,
+            redIntensity: 1.0,
+            greenIntensity: 1.0,
+            blueIntensity: 1.0,
+            latitude: 40.0,
+            longitude: -74.0,
+            sunElevation: -2.0,
+            sunAzimuth: 270.0,
+            timeOfDay: 0.5
+        };
+
+        // ============================================
+        // AUDIO SYNTHESIS SYSTEM - Variable Declarations
+        // ============================================
+        let audioContext = null;
+        let isPlaying = false;
+        let masterGain = null;
+        let oscillators = [];
+        let filters = [];
+        let convolver = null;
+        let analyser = null;
+
+        // Update uniforms
+        function updateUniforms() {
+            gl.uniform1f(uniforms.particleDensity, params.particleDensity);
+            gl.uniform1f(uniforms.particleSizeMean, params.particleSizeMean);
+            gl.uniform1f(uniforms.particleSizeSpread, params.particleSizeSpread);
+            gl.uniform1f(uniforms.opticalThickness, params.opticalThickness);
+            gl.uniform3f(uniforms.spectralLUT, params.redIntensity, params.greenIntensity, params.blueIntensity);
+            gl.uniform1f(uniforms.sunElevation, params.sunElevation);
+            gl.uniform1f(uniforms.sunAzimuth, params.sunAzimuth);
+            gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
+            gl.uniform1f(uniforms.time, Date.now() * 0.001);
+            
+            // Update audio parameters if playing
+            if (typeof updateAudio === 'function') {
+                updateAudio();
+            }
+        }
+
+        // Setup controls
+        function setupControl(id, paramName, updateFn) {
+            const input = document.getElementById(id);
+            const valueDisplay = document.getElementById(id + 'Value');
+            
+            input.addEventListener('input', (e) => {
+                const value = parseFloat(e.target.value);
+                params[paramName] = value;
+                if (updateFn) updateFn(value);
+                if (valueDisplay) {
+                    if (id === 'sunElevation' || id === 'sunAzimuth') {
+                        valueDisplay.textContent = value.toFixed(1) + '°';
+                    } else if (id === 'timeOfDay') {
+                        const labels = ['dawn', 'morning', 'noon', 'afternoon', 'sunset', 'dusk', 'night'];
+                        const idx = Math.floor(value * (labels.length - 1));
+                        valueDisplay.textContent = labels[idx];
+                    } else {
+                        valueDisplay.textContent = value.toFixed(2);
+                    }
+                }
+                updateUniforms();
+            });
+        }
+
+        // Setup all controls
+        setupControl('particleDensity', 'particleDensity');
+        setupControl('particleSizeMean', 'particleSizeMean');
+        setupControl('particleSizeSpread', 'particleSizeSpread');
+        setupControl('opticalThickness', 'opticalThickness');
+        setupControl('redIntensity', 'redIntensity');
+        setupControl('greenIntensity', 'greenIntensity');
+        setupControl('blueIntensity', 'blueIntensity');
+        setupControl('sunElevation', 'sunElevation');
+        setupControl('sunAzimuth', 'sunAzimuth');
+        setupControl('timeOfDay', 'timeOfDay');
+
+        // Latitude/Longitude
+        document.getElementById('latitude').addEventListener('input', (e) => {
+            params.latitude = parseFloat(e.target.value);
+            updateSunPosition();
+        });
+
+        document.getElementById('longitude').addEventListener('input', (e) => {
+            params.longitude = parseFloat(e.target.value);
+            updateSunPosition();
+        });
+
+        // Season/Weather presets
+        document.getElementById('season').addEventListener('change', (e) => {
+            applyPreset(e.target.value, document.getElementById('weather').value);
+        });
+
+        document.getElementById('weather').addEventListener('change', (e) => {
+            applyPreset(document.getElementById('season').value, e.target.value);
+        });
+
+        // Preset system
+        function applyPreset(season, weather) {
+            const presets = {
+                clear: { particleDensity: 1.0, opticalThickness: 2.0, particleSizeMean: 0.3 },
+                hazy: { particleDensity: 2.0, opticalThickness: 4.0, particleSizeMean: 0.6 },
+                polluted: { particleDensity: 3.5, opticalThickness: 7.0, particleSizeMean: 0.8 },
+                pristine: { particleDensity: 0.5, opticalThickness: 1.0, particleSizeMean: 0.2 }
+            };
+
+            const preset = presets[weather] || presets.clear;
+            
+            params.particleDensity = preset.particleDensity;
+            params.opticalThickness = preset.opticalThickness;
+            params.particleSizeMean = preset.particleSizeMean;
+
+            document.getElementById('particleDensity').value = params.particleDensity;
+            document.getElementById('particleDensityValue').textContent = params.particleDensity.toFixed(2);
+            document.getElementById('opticalThickness').value = params.opticalThickness;
+            document.getElementById('opticalThicknessValue').textContent = params.opticalThickness.toFixed(2);
+            document.getElementById('particleSizeMean').value = params.particleSizeMean;
+            document.getElementById('particleSizeMeanValue').textContent = params.particleSizeMean.toFixed(2);
+
+            updateUniforms();
+        }
+
+        // Simple sun position calculation (simplified)
+        function updateSunPosition() {
+            // Simplified: adjust elevation based on time of day
+            const time = params.timeOfDay;
+            params.sunElevation = (time - 0.5) * 180 - 90; // -90 to 90
+            params.sunAzimuth = 270 - (time - 0.5) * 60; // roughly 240 to 300
+            
+            document.getElementById('sunElevation').value = params.sunElevation;
+            document.getElementById('sunElevationValue').textContent = params.sunElevation.toFixed(1) + '°';
+            document.getElementById('sunAzimuth').value = params.sunAzimuth;
+            document.getElementById('sunAzimuthValue').textContent = params.sunAzimuth.toFixed(1) + '°';
+            
+            updateUniforms();
+        }
+
+        // Initialize
+        updateUniforms();
+
+        // Theme toggle
+        const themeToggle = document.getElementById('themeToggle');
+        const body = document.body;
+        
+        // Load saved theme preference
+        const savedTheme = localStorage.getItem('sunsetSonataTheme');
+        if (savedTheme === 'bright') {
+            body.classList.add('bright-theme');
+            themeToggle.textContent = 'dark';
+        }
+        
+        themeToggle.addEventListener('click', () => {
+            body.classList.toggle('bright-theme');
+            const isBright = body.classList.contains('bright-theme');
+            themeToggle.textContent = isBright ? 'dark' : 'bright';
+            localStorage.setItem('sunsetSonataTheme', isBright ? 'bright' : 'dark');
+        });
+
+        // ============================================
+        // AUDIO SYNTHESIS SYSTEM - Functions
+        // ============================================
+
+        // Initialize audio context
+        function initAudio() {
+            if (audioContext) return;
+            
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioContext.createGain();
+            masterGain.gain.value = 0.3;
+            masterGain.connect(audioContext.destination);
+
+            // Create reverb (for resonance decay)
+            convolver = audioContext.createConvolver();
+            const impulseLength = audioContext.sampleRate * 2;
+            const impulse = audioContext.createBuffer(2, impulseLength, audioContext.sampleRate);
+            for (let channel = 0; channel < 2; channel++) {
+                const channelData = impulse.getChannelData(channel);
+                for (let i = 0; i < impulseLength; i++) {
+                    channelData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / impulseLength, 2);
+                }
+            }
+            convolver.buffer = impulse;
+            convolver.connect(masterGain);
+
+            // Create analyser for visualization (optional)
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 2048;
+            masterGain.connect(analyser);
+        }
+
+        // Map particle density to frequency modulation
+        function getFrequencyModulation(density) {
+            // Density 0.1-5.0 maps to FM rate 0.1-5.0 Hz
+            return density * 1.0;
+        }
+
+        // Map particle density to wind/air movement intensity
+        function getWindIntensity(density) {
+            // Higher density = more particles = more wind movement
+            // Maps to amplitude modulation rate and depth
+            return {
+                rate: 0.1 + (density / 5.0) * 2.0,  // 0.1-2.1 Hz
+                depth: 0.05 + (density / 5.0) * 0.15  // 0.05-0.2 (5-20% variation)
+            };
+        }
+
+        // Map particle size spread to variation complexity
+        function getVariationComplexity(sizeSpread) {
+            // Higher spread = more varied particle sizes = more complex motion
+            return {
+                detuneAmount: (sizeSpread / 3.0) * 5.0,  // 0-5 cents detune
+                noiseAmount: (sizeSpread / 3.0) * 0.1   // 0-0.1 noise modulation
+            };
+        }
+
+        // Map particle size distribution to timbre (filter characteristics)
+        function getTimbreParams(sizeMean, sizeSpread) {
+            // Size mean affects filter cutoff (0.01-2.0 → 200-4000 Hz)
+            const cutoff = 200 + (sizeMean / 2.0) * 3800;
+            
+            // Size spread affects resonance/Q (0.1-3.0 → 1.0-10.0)
+            const resonance = 1.0 + (sizeSpread / 3.0) * 9.0;
+            
+            return { cutoff, resonance };
+        }
+
+        // Map optical thickness to resonance decay
+        function getResonanceDecay(thickness) {
+            // Thickness 0.1-10.0 maps to decay time 0.5-8.0 seconds
+            return 0.5 + (thickness / 10.0) * 7.5;
+        }
+
+        // Map spectral LUT (color) to harmonic distribution
+        function getHarmonicDistribution(red, green, blue) {
+            // Each color channel influences different harmonic partials
+            // Red → fundamental and lower harmonics (1, 2, 3)
+            // Green → mid harmonics (4, 5, 6)
+            // Blue → upper harmonics (7, 8, 9)
+            return {
+                fundamental: red,
+                lowHarmonics: red * 0.7 + green * 0.3,
+                midHarmonics: green * 0.8 + blue * 0.2,
+                highHarmonics: blue * 0.6 + green * 0.4
+            };
+        }
+
+        // Map spectral LUT (color) to pitch frequencies
+        function getPitchMapping(red, green, blue) {
+            // Each color channel controls a different pitch range
+            // Red (0.0-2.0) → Low pitch range: 55-110 Hz (A1 to A2)
+            // Green (0.0-2.0) → Mid pitch range: 110-220 Hz (A2 to A3)
+            // Blue (0.0-2.0) → High pitch range: 220-440 Hz (A3 to A4)
+            
+            // Map color intensity to pitch within each range
+            const redPitch = 55 + (red / 2.0) * 55;      // 55-110 Hz
+            const greenPitch = 110 + (green / 2.0) * 110; // 110-220 Hz
+            const bluePitch = 220 + (blue / 2.0) * 220;  // 220-440 Hz
+            
+            return {
+                redPitch: Math.max(55, Math.min(110, redPitch)),      // Clamp to range
+                greenPitch: Math.max(110, Math.min(220, greenPitch)),
+                bluePitch: Math.max(220, Math.min(440, bluePitch))
+            };
+        }
+
+        // Create ambient synthesizer voice
+        function createVoice() {
+            if (!audioContext) initAudio();
+
+            const voice = {
+                oscillators: [],
+                filters: [],
+                gain: audioContext.createGain(),
+                lfo: null,
+                lfoGain: null,
+                windLFO: null,
+                windLFOGain: null,
+                windLFO2: null,
+                windLFO2Gain: null,
+                noise: null,
+                noiseGain: null,
+                mixer: audioContext.createGain()
+            };
+
+            voice.gain.gain.value = 0.4;
+            voice.mixer.gain.value = 1.0;
+
+            // Create LFO for frequency modulation (from particle density)
+            voice.lfo = audioContext.createOscillator();
+            voice.lfo.type = 'sine';
+            voice.lfoGain = audioContext.createGain();
+            const fmRate = getFrequencyModulation(params.particleDensity);
+            voice.lfo.frequency.value = fmRate;
+            voice.lfoGain.gain.value = fmRate * 0.5; // Modulation depth
+            voice.lfo.connect(voice.lfoGain);
+            voice.lfo.start();
+
+            // Create wind/air movement LFOs for amplitude variations (simulating particles blowing)
+            const wind = getWindIntensity(params.particleDensity);
+            const variation = getVariationComplexity(params.particleSizeSpread);
+            
+            // Primary wind LFO (slower, larger variations)
+            voice.windLFO = audioContext.createOscillator();
+            voice.windLFO.type = 'sine';
+            voice.windLFOGain = audioContext.createGain();
+            voice.windLFO.frequency.value = wind.rate;
+            voice.windLFOGain.gain.value = wind.depth;
+            voice.windLFO.connect(voice.windLFOGain);
+            voice.windLFO.start();
+
+            // Secondary wind LFO (faster, smaller variations for complexity)
+            voice.windLFO2 = audioContext.createOscillator();
+            voice.windLFO2.type = 'triangle';
+            voice.windLFO2Gain = audioContext.createGain();
+            voice.windLFO2.frequency.value = wind.rate * 2.3; // Slightly faster
+            voice.windLFO2Gain.gain.value = wind.depth * 0.6; // Smaller depth
+            voice.windLFO2.connect(voice.windLFO2Gain);
+            voice.windLFO2.start();
+
+            // Create noise source for random particle movement
+            voice.noise = audioContext.createBufferSource();
+            const noiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate * 2, audioContext.sampleRate);
+            const noiseData = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < noiseData.length; i++) {
+                noiseData[i] = Math.random() * 2 - 1;
+            }
+            voice.noise.buffer = noiseBuffer;
+            voice.noise.loop = true;
+            voice.noiseGain = audioContext.createGain();
+            voice.noiseGain.gain.value = variation.noiseAmount;
+            
+            // Lowpass filter the noise to make it smoother (like wind)
+            const noiseFilter = audioContext.createBiquadFilter();
+            noiseFilter.type = 'lowpass';
+            noiseFilter.frequency.value = 2.0; // Very low frequency noise
+            noiseFilter.Q.value = 1.0;
+            
+            voice.noise.connect(noiseFilter);
+            noiseFilter.connect(voice.noiseGain);
+            voice.noise.start();
+
+            // Create shared wind modulation sum node (all oscillators will use this)
+            voice.windModSum = audioContext.createGain();
+            voice.windModSum.gain.value = 1.0; // Base value
+            // Connect all wind sources to the sum (they add together)
+            voice.windLFOGain.connect(voice.windModSum.gain);
+            voice.windLFO2Gain.connect(voice.windModSum.gain);
+            voice.noiseGain.connect(voice.windModSum.gain);
+
+            // Create multiple oscillators for harmonic distribution
+            const harmonics = getHarmonicDistribution(
+                params.redIntensity,
+                params.greenIntensity,
+                params.blueIntensity
+            );
+
+            // Get pitch mapping from RGB colors
+            const pitches = getPitchMapping(
+                params.redIntensity,
+                params.greenIntensity,
+                params.blueIntensity
+            );
+            voice.pitches = pitches; // Store for real-time updates
+
+            // Red-controlled: Fundamental and low harmonics (using redPitch)
+            const baseDetune = variation.detuneAmount;
+            
+            const osc1 = audioContext.createOscillator();
+            osc1.type = 'sine';
+            osc1.frequency.value = pitches.redPitch;
+            osc1.detune.value = baseDetune * (Math.random() - 0.5); // Slight random detune
+            const gain1 = audioContext.createGain();
+            gain1.gain.value = harmonics.fundamental * 0.3;
+            
+            // Apply wind/air movement modulation to amplitude
+            const windModGain1 = audioContext.createGain();
+            windModGain1.gain.value = 1.0; // Base amplitude multiplier
+            voice.windModSum.connect(windModGain1.gain);
+            
+            voice.lfoGain.connect(osc1.frequency);
+            osc1.connect(gain1);
+            gain1.connect(windModGain1);
+            windModGain1.connect(voice.mixer);
+            voice.oscillators.push({ osc: osc1, gain: gain1, windMod: windModGain1, pitchType: 'red' });
+            osc1.start();
+
+            // Red-controlled: Low harmonics (2nd, 3rd) - using redPitch as base
+            for (let i = 2; i <= 3; i++) {
+                const osc = audioContext.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.value = pitches.redPitch * i;
+                osc.detune.value = baseDetune * (Math.random() - 0.5) * i; // More detune for higher harmonics
+                const gain = audioContext.createGain();
+                gain.gain.value = harmonics.lowHarmonics * 0.2 / (i * 0.5);
+                
+                // Apply wind modulation (shared with all oscillators)
+                const windModGain = audioContext.createGain();
+                windModGain.gain.value = 1.0;
+                voice.windModSum.connect(windModGain.gain);
+                
+                voice.lfoGain.connect(osc.frequency);
+                osc.connect(gain);
+                gain.connect(windModGain);
+                windModGain.connect(voice.mixer);
+                voice.oscillators.push({ osc, gain, windMod: windModGain, pitchType: 'red', harmonic: i });
+                osc.start();
+            }
+
+            // Green-controlled: Mid harmonics (4th, 5th, 6th) - using greenPitch as base
+            for (let i = 4; i <= 6; i++) {
+                const osc = audioContext.createOscillator();
+                osc.type = 'triangle';
+                // Use greenPitch scaled to match harmonic relationship
+                const harmonicRatio = i / 2.0; // Relative to red's 2nd harmonic
+                osc.frequency.value = pitches.greenPitch * harmonicRatio;
+                osc.detune.value = baseDetune * (Math.random() - 0.5) * i * 0.8;
+                const gain = audioContext.createGain();
+                gain.gain.value = harmonics.midHarmonics * 0.15 / (i * 0.7);
+                
+                // Apply wind modulation (shared with all oscillators)
+                const windModGain = audioContext.createGain();
+                windModGain.gain.value = 1.0;
+                voice.windModSum.connect(windModGain.gain);
+                
+                voice.lfoGain.connect(osc.frequency);
+                osc.connect(gain);
+                gain.connect(windModGain);
+                windModGain.connect(voice.mixer);
+                voice.oscillators.push({ osc, gain, windMod: windModGain, pitchType: 'green', harmonic: i });
+                osc.start();
+            }
+
+            // Blue-controlled: High harmonics (7th, 8th, 9th) - using bluePitch as base
+            for (let i = 7; i <= 9; i++) {
+                const osc = audioContext.createOscillator();
+                osc.type = 'sawtooth';
+                // Use bluePitch scaled to match harmonic relationship
+                const harmonicRatio = i / 4.0; // Relative to green's 4th harmonic
+                osc.frequency.value = pitches.bluePitch * harmonicRatio;
+                osc.detune.value = baseDetune * (Math.random() - 0.5) * i * 0.6;
+                const gain = audioContext.createGain();
+                gain.gain.value = harmonics.highHarmonics * 0.1 / (i * 0.9);
+                
+                // Apply wind modulation (shared with all oscillators)
+                const windModGain = audioContext.createGain();
+                windModGain.gain.value = 1.0;
+                voice.windModSum.connect(windModGain.gain);
+                
+                voice.lfoGain.connect(osc.frequency);
+                osc.connect(gain);
+                gain.connect(windModGain);
+                windModGain.connect(voice.mixer);
+                voice.oscillators.push({ osc, gain, windMod: windModGain, pitchType: 'blue', harmonic: i });
+                osc.start();
+            }
+
+            // Create filter for timbre (from particle size distribution)
+            const timbre = getTimbreParams(params.particleSizeMean, params.particleSizeSpread);
+            const filter = audioContext.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = timbre.cutoff;
+            filter.Q.value = timbre.resonance;
+            voice.filters.push(filter);
+
+            // Connect: mixer → filter → gain → reverb → master
+            voice.mixer.connect(filter);
+            filter.connect(voice.gain);
+            voice.gain.connect(convolver);
+
+            return voice;
+        }
+
+        // Update audio parameters in real-time
+        function updateAudio() {
+            if (!isPlaying || !audioContext) return;
+
+            // Update frequency modulation (particle density)
+            const fmRate = getFrequencyModulation(params.particleDensity);
+            const wind = getWindIntensity(params.particleDensity);
+            const variation = getVariationComplexity(params.particleSizeSpread);
+            
+            oscillators.forEach(voice => {
+                if (voice.lfo) {
+                    voice.lfo.frequency.value = fmRate;
+                }
+                if (voice.lfoGain) {
+                    voice.lfoGain.gain.value = fmRate * 0.5; // Modulation depth
+                }
+                
+                // Update wind/air movement modulation
+                if (voice.windLFO) {
+                    voice.windLFO.frequency.value = wind.rate;
+                }
+                if (voice.windLFOGain) {
+                    voice.windLFOGain.gain.value = wind.depth;
+                }
+                if (voice.windLFO2) {
+                    voice.windLFO2.frequency.value = wind.rate * 2.3;
+                }
+                if (voice.windLFO2Gain) {
+                    voice.windLFO2Gain.gain.value = wind.depth * 0.6;
+                }
+                if (voice.noiseGain) {
+                    voice.noiseGain.gain.value = variation.noiseAmount;
+                }
+            });
+
+            // Update timbre (particle size distribution)
+            const timbre = getTimbreParams(params.particleSizeMean, params.particleSizeSpread);
+            oscillators.forEach(voice => {
+                if (voice.filters && voice.filters[0]) {
+                    voice.filters[0].frequency.value = timbre.cutoff;
+                    voice.filters[0].Q.value = timbre.resonance;
+                }
+            });
+
+            // Update resonance decay (optical thickness)
+            const decayTime = getResonanceDecay(params.opticalThickness);
+            // Adjust reverb impulse response
+            if (convolver) {
+                const impulseLength = Math.floor(audioContext.sampleRate * decayTime);
+                const impulse = audioContext.createBuffer(2, impulseLength, audioContext.sampleRate);
+                for (let channel = 0; channel < 2; channel++) {
+                    const channelData = impulse.getChannelData(channel);
+                    for (let i = 0; i < impulseLength; i++) {
+                        channelData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / impulseLength, 2);
+                    }
+                }
+                convolver.buffer = impulse;
+            }
+
+            // Update harmonic distribution and pitch mapping (spectral LUT)
+            const harmonics = getHarmonicDistribution(
+                params.redIntensity,
+                params.greenIntensity,
+                params.blueIntensity
+            );
+
+            const pitches = getPitchMapping(
+                params.redIntensity,
+                params.greenIntensity,
+                params.blueIntensity
+            );
+
+            oscillators.forEach(voice => {
+                // Update stored pitch mapping
+                if (voice.pitches) {
+                    voice.pitches = pitches;
+                }
+
+                if (voice.oscillators) {
+                    voice.oscillators.forEach((oscData, index) => {
+                        // Update pitch frequencies based on color channel
+                        if (oscData.pitchType === 'red') {
+                            if (index === 0) {
+                                // Fundamental
+                                oscData.osc.frequency.value = pitches.redPitch;
+                                oscData.gain.gain.value = harmonics.fundamental * 0.3;
+                            } else if (oscData.harmonic) {
+                                // Low harmonics (2nd, 3rd)
+                                oscData.osc.frequency.value = pitches.redPitch * oscData.harmonic;
+                                oscData.gain.gain.value = harmonics.lowHarmonics * 0.2 / (oscData.harmonic * 0.5);
+                            }
+                        } else if (oscData.pitchType === 'green' && oscData.harmonic) {
+                            // Mid harmonics (4th, 5th, 6th)
+                            const harmonicRatio = oscData.harmonic / 2.0;
+                            oscData.osc.frequency.value = pitches.greenPitch * harmonicRatio;
+                            oscData.gain.gain.value = harmonics.midHarmonics * 0.15 / (oscData.harmonic * 0.7);
+                        } else if (oscData.pitchType === 'blue' && oscData.harmonic) {
+                            // High harmonics (7th, 8th, 9th)
+                            const harmonicRatio = oscData.harmonic / 4.0;
+                            oscData.osc.frequency.value = pitches.bluePitch * harmonicRatio;
+                            oscData.gain.gain.value = harmonics.highHarmonics * 0.1 / (oscData.harmonic * 0.9);
+                        }
+                    });
+                }
+            });
+        }
+
+        // Start/stop audio
+        function toggleAudio() {
+            if (isPlaying) {
+                // Stop
+                oscillators.forEach(voice => {
+                    if (voice.oscillators) {
+                        voice.oscillators.forEach(({ osc }) => {
+                            try { 
+                                osc.stop();
+                                osc.disconnect();
+                            } catch(e) {}
+                        });
+                    }
+                    if (voice.lfo) {
+                        try { 
+                            voice.lfo.stop();
+                            voice.lfo.disconnect();
+                        } catch(e) {}
+                    }
+                    if (voice.mixer) {
+                        try { voice.mixer.disconnect(); } catch(e) {}
+                    }
+                    if (voice.gain) {
+                        try { voice.gain.disconnect(); } catch(e) {}
+                    }
+                    if (voice.windLFO) {
+                        try { voice.windLFO.stop(); voice.windLFO.disconnect(); } catch(e) {}
+                    }
+                    if (voice.windLFO2) {
+                        try { voice.windLFO2.stop(); voice.windLFO2.disconnect(); } catch(e) {}
+                    }
+                    if (voice.noise) {
+                        try { voice.noise.stop(); voice.noise.disconnect(); } catch(e) {}
+                    }
+                });
+                oscillators = [];
+                isPlaying = false;
+                document.getElementById('playButton').textContent = 'play';
+                document.getElementById('playButton').classList.remove('active');
+                document.getElementById('audioInfo').textContent = 'audio: off';
+            } else {
+                // Start
+                if (!audioContext) {
+                    initAudio();
+                }
+                
+                if (audioContext.state === 'suspended') {
+                    audioContext.resume();
+                }
+                
+                const voice = createVoice();
+                oscillators.push(voice);
+                isPlaying = true;
+                document.getElementById('playButton').textContent = 'stop';
+                document.getElementById('playButton').classList.add('active');
+                document.getElementById('audioInfo').textContent = 'audio: on';
+                
+                // Initial audio update
+                updateAudio();
+            }
+        }
+
+        // Setup audio button
+        document.getElementById('playButton').addEventListener('click', () => {
+            toggleAudio();
+        });
+
+        // Auto-play audio on page load
+        // Note: Modern browsers may block autoplay, so we try to start audio automatically
+        // If blocked, user can still click the play button manually
+        window.addEventListener('load', () => {
+            // Small delay to ensure everything is initialized
+            setTimeout(() => {
+                if (!isPlaying) {
+                    toggleAudio();
+                }
+            }, 100);
+        });
+
+        // Render loop
+        function render() {
+            gl.clearColor(0, 0, 0, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+            requestAnimationFrame(render);
+        }
+
+        render();
+    </script>
+</body>
+</html>

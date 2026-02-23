@@ -1,0 +1,370 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{fancyhdr}
+\usepackage{abstract}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{caption}
+
+\geometry{margin=1in}
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Sunset Sonata}
+\lhead{Scientific-Art Thesis}
+\cfoot{\thepage}
+
+\title{Sunset Sonata: Mapping Atmospheric Scattering Parameters to Visual and Sonic Phenomena}
+\author{Xinnan Yu}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This thesis presents \textit{Sunset Sonata}, an interdisciplinary project that maps atmospheric scattering parameters to both visual rendering and real-time sound synthesis. The system creates a direct correspondence between physical properties of the atmosphere (particle density, size distribution, optical thickness, and spectral characteristics) and both visual sunset phenomena and ambient music generation. Through mathematical mappings and algorithmic transformations, atmospheric physics becomes a compositional tool, where each parameter simultaneously controls visual rendering via WebGL shaders and sound synthesis via the Web Audio API. This work explores the relationship between physical phenomena and their perceptual representations across visual and auditory domains.
+\end{abstract}
+
+\section{Introduction}
+
+\textit{Sunset Sonata} is a real-time interactive system that translates atmospheric scattering physics into both visual and sonic outputs. The project establishes mathematical mappings between atmospheric parameters and their representations in two perceptual domains: visual (sunset rendering) and auditory (ambient music synthesis).
+
+The core concept is that the same physical properties that create visual sunset phenomena can be algorithmically mapped to sound synthesis parameters, creating a unified representation of atmospheric conditions. This dual-domain mapping allows for exploration of the relationship between physical reality and perceptual experience.
+
+\section{Atmospheric Scattering Model}
+
+\subsection{The Henyey-Greenstein Phase Function}
+
+The visual rendering is based on atmospheric scattering physics, using the Henyey-Greenstein phase function to model light scattering off particles in the atmosphere. The phase function describes the angular distribution of scattered light:
+
+\begin{equation}
+P_{HG}(\cos\theta, g) = \frac{1 - g^2}{4\pi(1 + g^2 - 2g\cos\theta)^{3/2}}
+\end{equation}
+
+where $\theta$ is the scattering angle and $g$ is the asymmetry parameter, which depends on particle size:
+
+\begin{equation}
+g = \text{clamp}(u_{\text{size}} - 0.5, -0.9, 0.9)
+\end{equation}
+
+Here, $u_{\text{size}}$ represents the mean particle size parameter.
+
+\subsection{Optical Depth and Scattering}
+
+The optical depth $\tau$ is calculated as the product of particle density $\rho$ and optical thickness $T$:
+
+\begin{equation}
+\tau = T \times \rho
+\end{equation}
+
+The scattering intensity combines Rayleigh-like scattering (for small particles, creating blue sky) and Mie-like scattering (for larger particles, creating red sunsets):
+
+\begin{equation}
+I_{\text{scatter}} = I_{\text{rayleigh}} + I_{\text{mie}}
+\end{equation}
+
+where:
+\begin{align}
+I_{\text{rayleigh}} &= 0.3 \times (\max(0, \hat{v}_y))^{0.5} \\
+I_{\text{mie}} &= P_{HG}(\cos\theta, g) \times \tau
+\end{align}
+
+The wavelength-dependent scattering is then:
+
+\begin{equation}
+\mathbf{I}(\lambda) = \begin{bmatrix}
+0.1 \times I_{\text{rayleigh}} + 2.0 \times I_{\text{mie}} \\
+0.3 \times I_{\text{rayleigh}} + 1.5 \times I_{\text{mie}} \\
+0.5 \times I_{\text{rayleigh}} + 1.0 \times I_{\text{mie}}
+\end{bmatrix} \odot \mathbf{LUT}
+\end{equation}
+
+where $\mathbf{LUT} = [R, G, B]$ is the spectral lookup table (color data) and $\odot$ denotes element-wise multiplication.
+
+\subsection{Attenuation}
+
+Light attenuation through the atmosphere follows an exponential decay:
+
+\begin{equation}
+A = \exp\left(-\tau \times (1 - \hat{v}_y) \times 0.5\right)
+\end{equation}
+
+where $\hat{v}_y$ is the vertical component of the view direction.
+
+\section{Audio Synthesis Architecture}
+
+The audio system uses additive synthesis with multiple oscillators, filters, and modulation sources. Each atmospheric parameter maps to specific synthesis parameters.
+
+\subsection{Particle Density → Frequency Modulation}
+
+Particle density $\rho \in [0.1, 5.0]$ maps to frequency modulation (FM) parameters:
+
+\begin{align}
+f_{\text{LFO}} &= \rho \times 1.0 \text{ Hz} \\
+d_{\text{FM}} &= \rho \times 0.5
+\end{align}
+
+Additionally, particle density controls wind-like amplitude modulation:
+
+\begin{align}
+f_{\text{wind}} &= 0.1 + \frac{\rho}{5.0} \times 2.0 \text{ Hz} \\
+d_{\text{wind}} &= 0.05 + \frac{\rho}{5.0} \times 0.15
+\end{align}
+
+The frequency modulation is applied to all oscillators:
+
+\begin{equation}
+f_{\text{osc}}(t) = f_{\text{base}} + d_{\text{FM}} \times \sin(2\pi f_{\text{LFO}} t)
+\end{equation}
+
+\subsection{Particle Size Distribution → Timbre}
+
+Particle size mean $\mu_{\text{size}} \in [0.01, 2.0]$ and spread $\sigma_{\text{size}} \in [0.1, 3.0]$ map to filter characteristics:
+
+\begin{align}
+f_{\text{cutoff}} &= 200 + \frac{\mu_{\text{size}}}{2.0} \times 3800 \text{ Hz} \\
+Q &= 1.0 + \frac{\sigma_{\text{size}}}{3.0} \times 9.0
+\end{align}
+
+The size spread also controls variation complexity:
+
+\begin{align}
+\Delta_{\text{detune}} &= \frac{\sigma_{\text{size}}}{3.0} \times 5.0 \text{ cents} \\
+A_{\text{noise}} &= \frac{\sigma_{\text{size}}}{3.0} \times 0.1
+\end{align}
+
+Each oscillator receives random detuning:
+
+\begin{equation}
+f_{\text{osc},i} = f_{\text{base},i} \times 2^{\frac{\Delta_{\text{detune}} \times r_i}{1200}}
+\end{equation}
+
+where $r_i \in [-0.5, 0.5]$ is a random value per oscillator.
+
+\subsection{Optical Thickness → Resonance Decay}
+
+Optical thickness $T \in [0.1, 10.0]$ maps to reverb decay time:
+
+\begin{equation}
+\tau_{\text{decay}} = 0.5 + \frac{T}{10.0} \times 7.5 \text{ seconds}
+\end{equation}
+
+The reverb impulse response is dynamically generated with exponential decay:
+
+\begin{equation}
+h[n] = \text{rand}(n) \times \left(1 - \frac{n}{N}\right)^2
+\end{equation}
+
+where $N = \text{sampleRate} \times \tau_{\text{decay}}$ and $\text{rand}(n)$ is white noise.
+
+\subsection{Spectral LUT → Harmonic Distribution and Pitch}
+
+Each RGB color channel controls both harmonic amplitude and pitch frequency.
+
+\subsubsection{Harmonic Amplitude Distribution}
+
+The harmonic distribution function maps RGB values to oscillator amplitudes:
+
+\begin{align}
+A_{\text{fundamental}} &= R \\
+A_{\text{low}} &= 0.7R + 0.3G \\
+A_{\text{mid}} &= 0.8G + 0.2B \\
+A_{\text{high}} &= 0.6B + 0.4G
+\end{align}
+
+where $R, G, B \in [0.0, 2.0]$ are the color intensities.
+
+The amplitude for each harmonic $h$ is:
+
+\begin{equation}
+A_h = \begin{cases}
+A_{\text{fundamental}} \times 0.3 & \text{if } h = 1 \\
+A_{\text{low}} \times \frac{0.2}{h \times 0.5} & \text{if } h \in \{2, 3\} \\
+A_{\text{mid}} \times \frac{0.15}{h \times 0.7} & \text{if } h \in \{4, 5, 6\} \\
+A_{\text{high}} \times \frac{0.1}{h \times 0.9} & \text{if } h \in \{7, 8, 9\}
+\end{cases}
+\end{equation}
+
+\subsubsection{Pitch Frequency Mapping}
+
+Each color channel controls a distinct pitch range:
+
+\begin{align}
+f_{\text{red}} &= 55 + \frac{R}{2.0} \times 55 \text{ Hz} \in [55, 110] \\
+f_{\text{green}} &= 110 + \frac{G}{2.0} \times 110 \text{ Hz} \in [110, 220] \\
+f_{\text{blue}} &= 220 + \frac{B}{2.0} \times 220 \text{ Hz} \in [220, 440]
+\end{align}
+
+The fundamental frequencies for each color group are:
+
+\begin{align}
+f_{\text{red},h} &= f_{\text{red}} \times h \quad \text{for } h \in \{1, 2, 3\} \\
+f_{\text{green},h} &= f_{\text{green}} \times \frac{h}{2.0} \quad \text{for } h \in \{4, 5, 6\} \\
+f_{\text{blue},h} &= f_{\text{blue}} \times \frac{h}{4.0} \quad \text{for } h \in \{7, 8, 9\}
+\end{align}
+
+\section{Wind and Air Movement Simulation}
+
+To create dynamic, non-static sound, the system simulates air movement through multiple modulation sources.
+
+\subsection{Wind LFOs}
+
+Two low-frequency oscillators create wind-like amplitude variations:
+
+\begin{align}
+A_{\text{wind},1}(t) &= d_{\text{wind}} \times \sin(2\pi f_{\text{wind}} t) \\
+A_{\text{wind},2}(t) &= 0.6 \times d_{\text{wind}} \times \text{triangle}(2\pi \times 2.3 f_{\text{wind}} t)
+\end{align}
+
+where $\text{triangle}$ is a triangle wave function.
+
+\subsection{Noise Modulation}
+
+Filtered noise simulates random particle movement. The noise is lowpass filtered at 2 Hz:
+
+\begin{equation}
+N_{\text{filtered}}(t) = \text{LPF}_{2\text{Hz}}[\text{white\_noise}(t)]
+\end{equation}
+
+The noise amplitude is controlled by particle size spread:
+
+\begin{equation}
+A_{\text{noise}}(t) = A_{\text{noise}} \times N_{\text{filtered}}(t)
+\end{equation}
+
+\subsection{Combined Amplitude Modulation}
+
+The total amplitude modulation is the sum of all sources:
+
+\begin{equation}
+A_{\text{total}}(t) = 1.0 + A_{\text{wind},1}(t) + A_{\text{wind},2}(t) + A_{\text{noise}}(t)
+\end{equation}
+
+This modulates the gain of each oscillator:
+
+\begin{equation}
+G_{\text{osc},i}(t) = A_{\text{base},i} \times A_{\text{total}}(t)
+\end{equation}
+
+\section{Synthesis Signal Flow}
+
+The complete signal flow can be expressed as:
+
+\begin{equation}
+y(t) = \text{Reverb}\left[\text{Filter}\left[\sum_{i=1}^{9} G_{\text{osc},i}(t) \times \sin(2\pi f_{\text{osc},i}(t) t + \phi_i)\right]\right]
+\end{equation}
+
+where:
+\begin{itemize}
+\item $f_{\text{osc},i}(t)$ includes FM modulation and detuning
+\item $G_{\text{osc},i}(t)$ includes wind and noise amplitude modulation
+\item $\phi_i$ is the phase offset for each oscillator
+\item $\text{Filter}$ is a lowpass filter with cutoff $f_{\text{cutoff}}$ and resonance $Q$
+\item $\text{Reverb}$ is a convolution reverb with decay time $\tau_{\text{decay}}$
+\end{itemize}
+
+\section{Real-Time Parameter Updates}
+
+All mappings are updated in real-time as parameters change. The update function can be expressed as:
+
+\begin{equation}
+\mathbf{y}(t) = \mathcal{M}(\mathbf{p}(t))
+\end{equation}
+
+where:
+\begin{itemize}
+\item $\mathbf{p}(t) = [\rho, \mu_{\text{size}}, \sigma_{\text{size}}, T, R, G, B]$ is the parameter vector
+\item $\mathcal{M}$ is the mapping function that transforms parameters to both visual and audio outputs
+\item $\mathbf{y}(t) = [\mathbf{I}_{\text{visual}}(t), \mathbf{s}_{\text{audio}}(t)]$ is the output vector
+\end{itemize}
+
+The system maintains continuity by updating parameters smoothly, avoiding discontinuities in both visual and audio domains.
+
+\section{Implementation Details}
+
+\subsection{Visual Rendering}
+
+The visual rendering uses WebGL fragment shaders implementing the atmospheric scattering equations. The shader computes scattering for each pixel based on view direction, sun position, and atmospheric parameters.
+
+\subsection{Audio Synthesis}
+
+The audio synthesis uses the Web Audio API with:
+\begin{itemize}
+\item 9 oscillators (fundamental + 8 harmonics)
+\item 1 frequency modulation LFO
+\item 2 wind amplitude modulation LFOs
+\item 1 filtered noise source
+\item 1 lowpass filter per voice
+\item 1 shared convolution reverb
+\end{itemize}
+
+All parameters are updated in real-time through AudioParam automation.
+
+\section{Discussion}
+
+\textit{Sunset Sonata} demonstrates how physical parameters can be mapped to multiple perceptual domains simultaneously. The mathematical relationships between atmospheric properties and their visual/auditory representations create a unified compositional space.
+
+Key insights:
+\begin{enumerate}
+\item \textbf{Unified Parameter Space}: The same physical parameters control both visual and audio outputs, creating a coherent multi-modal experience.
+\item \textbf{Non-Linear Mappings}: The mappings are not simple linear transformations but involve complex relationships (exponential decay, harmonic series, phase functions).
+\item \textbf{Dynamic Variations}: The addition of wind and noise modulation prevents static, monotonous output, creating organic, living soundscapes.
+\item \textbf{Real-Time Interactivity}: The system responds immediately to parameter changes, enabling live exploration of the mapping space.
+\end{enumerate}
+
+\section{Conclusion}
+
+\textit{Sunset Sonata} presents a novel approach to sonification and visualization, where atmospheric physics becomes a compositional tool. Through carefully designed mathematical mappings, physical properties are translated into both visual sunset phenomena and ambient music generation. The system demonstrates the potential for creating unified multi-modal representations of physical phenomena, where the same parameters control outputs across different perceptual domains.
+
+The project opens possibilities for:
+\begin{itemize}
+\item Interactive art installations
+\item Educational tools for understanding atmospheric physics
+\item New approaches to data sonification
+\item Exploration of cross-modal perception
+\end{itemize}
+
+Future work could explore:
+\begin{itemize}
+\item More sophisticated atmospheric models
+\item Additional mapping strategies
+\item Machine learning approaches to parameter optimization
+\item Multi-user collaborative experiences
+\end{itemize}
+
+\section*{Acknowledgments}
+
+This project explores the intersection of atmospheric physics, computer graphics, and sound synthesis, creating a unified representation of natural phenomena across visual and auditory domains.
+
+\bibliographystyle{plain}
+\begin{thebibliography}{9}
+
+\bibitem{henyey1941}
+Henyey, L. G., \& Greenstein, J. L. (1941). Diffuse radiation in the galaxy. \textit{Astrophysical Journal}, 93, 70-83.
+
+\bibitem{preetham1999}
+Preetham, A. J., Shirley, P., \& Smits, B. (1999). A practical model for atmospheric light scattering. \textit{Proceedings of the 26th annual conference on Computer graphics and interactive techniques}, 91-100.
+
+\bibitem{nishita1993}
+Nishita, T., Dobashi, Y., Kaneda, K., \& Yamashita, H. (1993). Display method of the sky color taking into account multiple scattering. \textit{Proceedings of Pacific Graphics}, 117-132.
+
+\bibitem{chowning1973}
+Chowning, J. M. (1973). The synthesis of complex audio spectra by means of frequency modulation. \textit{Journal of the Audio Engineering Society}, 21(7), 526-534.
+
+\bibitem{roads1996}
+Roads, C. (1996). \textit{The Computer Music Tutorial}. MIT Press.
+
+\bibitem{webb2017}
+Web Audio API. (2017). W3C Recommendation. \url{https://www.w3.org/TR/webaudio/}
+
+\end{thebibliography}
+
+\end{document}
+

@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sunset Sonata — Manual</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            /* Dark theme (default) */
+            --bg-primary: #0a0a0a;
+            --bg-secondary: rgba(20, 20, 20, 0.6);
+            --bg-tertiary: rgba(10, 10, 10, 0.8);
+            --text-primary: #a0a0a0;
+            --text-secondary: #7a8a9a;
+            --text-tertiary: #6a7a8a;
+            --text-quaternary: #5a6a7a;
+            --text-heading: #c0c0c0;
+            --text-heading2: #8a9aaa;
+            --text-heading3: #7a8a9a;
+            --text-mapping-title: #9aaa9a;
+            --border-color: rgba(100, 120, 140, 0.2);
+            --border-hover: rgba(100, 140, 180, 0.4);
+            --accent: #6a8a9a;
+        }
+
+        body.bright-theme {
+            /* Bright theme */
+            --bg-primary: #fff5e6;
+            --bg-secondary: rgba(255, 250, 240, 0.8);
+            --bg-tertiary: rgba(255, 245, 230, 0.9);
+            --text-primary: #3a2a1a;
+            --text-secondary: #5a4a3a;
+            --text-tertiary: #6a5a4a;
+            --text-quaternary: #7a6a5a;
+            --text-heading: #8a4a2a;
+            --text-heading2: #9a5a3a;
+            --text-heading3: #7a4a2a;
+            --text-mapping-title: #aa6a4a;
+            --border-color: rgba(255, 150, 100, 0.3);
+            --border-hover: rgba(255, 120, 80, 0.6);
+            --accent: #ff8c5a;
+        }
+
+        body {
+            font-family: 'Courier New', 'Monaco', 'Menlo', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            padding: 40px 20px;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            font-size: 14px;
+            font-weight: normal;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: var(--text-heading);
+            margin-bottom: 40px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 20px;
+            transition: color 0.3s ease, border-color 0.3s ease;
+        }
+
+        h2 {
+            font-size: 11px;
+            font-weight: normal;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-heading2);
+            margin-top: 40px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+            transition: color 0.3s ease, border-color 0.3s ease;
+        }
+
+        h3 {
+            font-size: 10px;
+            font-weight: normal;
+            text-transform: lowercase;
+            letter-spacing: 1px;
+            color: var(--text-heading3);
+            margin-top: 24px;
+            margin-bottom: 12px;
+            transition: color 0.3s ease;
+        }
+
+        p {
+            font-size: 10px;
+            color: var(--text-tertiary);
+            margin-bottom: 16px;
+            text-align: justify;
+            transition: color 0.3s ease;
+        }
+
+        .mapping {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            margin-bottom: 24px;
+            transition: background 0.3s ease, border-color 0.3s ease;
+        }
+
+        .mapping-title {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-mapping-title);
+            margin-bottom: 12px;
+            transition: color 0.3s ease;
+        }
+
+        .param {
+            font-size: 9px;
+            color: var(--text-quaternary);
+            margin: 8px 0;
+            font-family: monospace;
+            transition: color 0.3s ease;
+        }
+
+        .arrow {
+            color: var(--text-secondary);
+            margin: 4px 0;
+            font-size: 9px;
+            transition: color 0.3s ease;
+        }
+
+        .back-button {
+            display: inline-block;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 8px 16px;
+            font-family: monospace;
+            font-size: 9px;
+            text-transform: lowercase;
+            letter-spacing: 1px;
+            text-decoration: none;
+            margin-bottom: 30px;
+            transition: all 0.2s;
+        }
+
+        .back-button:hover {
+            background: var(--bg-secondary);
+            border-color: var(--border-hover);
+            color: var(--text-primary);
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 6px 12px;
+            font-family: monospace;
+            font-size: 8px;
+            text-transform: lowercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s;
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            background: var(--bg-secondary);
+            border-color: var(--border-hover);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 2px 4px;
+            font-size: 9px;
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+            transition: background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+        }
+
+        .section {
+            margin-bottom: 40px;
+        }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" id="themeToggle">bright</button>
+    
+    <div class="container">
+        <a href="../index.html" class="back-button">← back</a>
+        
+        <h1>Sunset Sonata — Mapping Manual</h1>
+
+        <div class="section">
+            <h2>Overview</h2>
+            <p>
+                Sunset Sonata maps atmospheric scattering parameters to both visual rendering and sound synthesis. 
+                Each physical property of the atmosphere controls specific aspects of the sunset visualization and 
+                the generated ambient music in real-time.
+            </p>
+        </div>
+
+        <div class="section">
+            <h2>Visual Mapping</h2>
+            
+            <div class="mapping">
+                <div class="mapping-title">Atmospheric Scattering Model</div>
+                <p>
+                    The visual rendering uses a WebGL shader implementing atmospheric scattering physics. 
+                    The Henyey–Greenstein phase function models how light scatters off particles in the atmosphere, 
+                    creating the characteristic sunset colors.
+                </p>
+            </div>
+
+            <h3>Particle Density</h3>
+            <div class="mapping">
+                <div class="param">Range: 0.1 - 5.0</div>
+                <div class="param">Default: 1.0</div>
+                <p>
+                    Controls the number of particles per unit volume in the atmosphere. Higher density increases 
+                    the amount of light scattering, making the sky more vibrant and the colors more saturated. 
+                    This directly affects the optical depth calculation in the scattering equation.
+                </p>
+                <div class="arrow">→ Visual: Scattering intensity, color saturation</div>
+            </div>
+
+            <h3>Particle Size Mean</h3>
+            <div class="mapping">
+                <div class="param">Range: 0.01 - 2.0</div>
+                <div class="param">Default: 0.5</div>
+                <p>
+                    The average size of atmospheric particles. Smaller particles scatter blue light more (Rayleigh scattering), 
+                    while larger particles scatter all wavelengths more uniformly (Mie scattering). This parameter 
+                    controls the asymmetry parameter (g) in the Henyey–Greenstein phase function.
+                </p>
+                <div class="arrow">→ Visual: Color temperature, blue vs red dominance</div>
+            </div>
+
+            <h3>Particle Size Distribution (Spread)</h3>
+            <div class="mapping">
+                <div class="param">Range: 0.1 - 3.0</div>
+                <div class="param">Default: 1.0</div>
+                <p>
+                    The variance in particle sizes. A wider distribution creates more complex scattering patterns 
+                    and smoother color transitions across the sky.
+                </p>
+                <div class="arrow">→ Visual: Color gradient smoothness</div>
+            </div>
+
+            <h3>Optical Thickness</h3>
+            <div class="mapping">
+                <div class="param">Range: 0.1 - 10.0</div>
+                <div class="param">Default: 2.0</div>
+                <p>
+                    Measures how much light is absorbed or scattered as it passes through the atmosphere. 
+                    Higher values create deeper, more intense sunsets with stronger color separation. 
+                    The optical depth is calculated as: <code>opticalDepth = thickness × density</code>
+                </p>
+                <div class="arrow">→ Visual: Sunset intensity, color depth, horizon glow</div>
+            </div>
+
+            <h3>Spectral LUT (Color Data)</h3>
+            <div class="mapping">
+                <div class="param">Red Intensity: 0.0 - 2.0</div>
+                <div class="param">Green Intensity: 0.0 - 2.0</div>
+                <div class="param">Blue Intensity: 0.0 - 2.0</div>
+                <p>
+                    A lookup table controlling the spectral response of each color channel. This allows direct 
+                    manipulation of the RGB color balance in the rendered sky. The values are multiplied with 
+                    the computed scattering colors.
+                </p>
+                <div class="arrow">→ Visual: RGB color balance, spectral tinting</div>
+            </div>
+
+            <h3>Sun Position</h3>
+            <div class="mapping">
+                <div class="param">Elevation: -10° to 90°</div>
+                <div class="param">Azimuth: 0° to 360°</div>
+                <p>
+                    The angular position of the sun in the sky. Elevation controls how high the sun is above 
+                    the horizon (negative values place it below, creating sunset/dusk effects). Azimuth controls 
+                    the compass direction. The sun's position determines the scattering angle and affects the 
+                    phase function calculation.
+                </p>
+                <div class="arrow">→ Visual: Sun position, light direction, shadow placement</div>
+            </div>
+
+            <h3>Geographic Parameters</h3>
+            <div class="mapping">
+                <div class="param">Latitude: -90 to 90</div>
+                <div class="param">Longitude: -180 to 180</div>
+                <p>
+                    Geographic coordinates that can be used to calculate accurate sun positions based on 
+                    time and date (currently simplified in the demo).
+                </p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Audio Mapping</h2>
+            
+            <div class="mapping">
+                <div class="mapping-title">Synthesis Architecture</div>
+                <p>
+                    The audio system uses Web Audio API to create an ambient synthesizer with multiple oscillators, 
+                    filters, and effects. Each atmospheric parameter directly controls specific sound synthesis parameters 
+                    in real-time, creating a sonic representation of the visual sunset. The system includes dynamic 
+                    variations that simulate air movement and particle motion, making the sound less static and more 
+                    organic. Wind-like amplitude modulations, random noise fluctuations, and oscillator detuning create 
+                    a living, breathing soundscape that responds to atmospheric conditions.
+                </p>
+            </div>
+
+            <h3>Particle Density → Frequency Modulation & Wind Movement</h3>
+            <div class="mapping">
+                <div class="param">Input Range: 0.1 - 5.0</div>
+                <div class="param">Output: FM Rate 0.1 - 5.0 Hz, FM Depth 0.05 - 2.5</div>
+                <div class="param">Output: Wind Rate 0.1 - 2.1 Hz, Wind Depth 0.05 - 0.2</div>
+                <p>
+                    Particle density controls multiple aspects of sound modulation. First, it controls the rate 
+                    and depth of frequency modulation (FM) applied to all oscillators, creating pitch variations 
+                    that simulate the dynamic movement of particles. Additionally, higher density creates more 
+                    wind-like amplitude variations, simulating how particles blow and move through the air. 
+                    The system uses multiple LFOs (Low Frequency Oscillators) to create complex, organic 
+                    variations in both pitch and amplitude.
+                </p>
+                <div class="arrow">→ Audio: Pitch modulation, amplitude variations, wind-like oscillations</div>
+                <div class="param">Formula: <code>FM Rate = density × 1.0 Hz</code></div>
+                <div class="param">Formula: <code>FM Depth = density × 0.5</code></div>
+                <div class="param">Formula: <code>Wind Rate = 0.1 + (density / 5.0) × 2.0 Hz</code></div>
+                <div class="param">Formula: <code>Wind Depth = 0.05 + (density / 5.0) × 0.15</code></div>
+                <div class="param">Modulation Sources: Primary wind LFO (sine), Secondary wind LFO (triangle, 2.3× faster)</div>
+            </div>
+
+            <h3>Particle Size Distribution → Timbre & Variation Complexity</h3>
+            <div class="mapping">
+                <div class="param">Size Mean Range: 0.01 - 2.0</div>
+                <div class="param">Size Spread Range: 0.1 - 3.0</div>
+                <div class="param">Output: Filter Cutoff 200 - 4000 Hz, Resonance 1.0 - 10.0</div>
+                <div class="param">Output: Detune Amount 0 - 5 cents, Noise Amount 0 - 0.1</div>
+                <p>
+                    The particle size parameters control multiple aspects of sound generation. The mean size 
+                    determines the filter cutoff frequency (higher = brighter), while the spread controls both 
+                    the filter resonance/Q factor and the complexity of variations. Higher spread creates more 
+                    varied particle sizes, which maps to increased detuning between oscillators (creating beating/chorus 
+                    effects) and more random noise modulation (simulating the chaotic movement of differently-sized 
+                    particles in the air). This creates a direct correlation between particle characteristics 
+                    and both the brightness/texture and the organic, living quality of the sound.
+                </p>
+                <div class="arrow">→ Audio: Brightness, harmonic content, filter resonance, detuning, noise modulation</div>
+                <div class="param">Formula: <code>Cutoff = 200 + (sizeMean / 2.0) × 3800 Hz</code></div>
+                <div class="param">Formula: <code>Resonance = 1.0 + (sizeSpread / 3.0) × 9.0</code></div>
+                <div class="param">Formula: <code>Detune Amount = (sizeSpread / 3.0) × 5.0 cents</code></div>
+                <div class="param">Formula: <code>Noise Amount = (sizeSpread / 3.0) × 0.1</code></div>
+                <div class="param">Effect: Random detuning per oscillator creates beating/chorus effects</div>
+                <div class="param">Effect: Lowpass-filtered noise (2 Hz cutoff) creates smooth, wind-like random variations</div>
+            </div>
+
+            <h3>Optical Thickness → Resonance Decay</h3>
+            <div class="mapping">
+                <div class="param">Input Range: 0.1 - 10.0</div>
+                <div class="param">Output: Reverb Decay Time 0.5 - 8.0 seconds</div>
+                <p>
+                    Optical thickness controls the decay time of the reverb/convolution effect. Thicker atmospheres 
+                    create longer, more spacious reverb tails, simulating how light (and by analogy, sound) travels 
+                    through dense atmospheric layers. The reverb impulse response is dynamically regenerated based 
+                    on this parameter.
+                </p>
+                <div class="arrow">→ Audio: Reverb tail length, spatial depth, resonance decay</div>
+                <div class="param">Formula: <code>Decay Time = 0.5 + (thickness / 10.0) × 7.5 seconds</code></div>
+            </div>
+
+            <h3>Spectral LUT (Color Data) → Harmonic Distribution & Pitch Mapping</h3>
+            <div class="mapping">
+                <div class="param">Red: 0.0 - 2.0 → Fundamental & Low Harmonics (1st, 2nd, 3rd)</div>
+                <div class="param">Green: 0.0 - 2.0 → Mid Harmonics (4th, 5th, 6th)</div>
+                <div class="param">Blue: 0.0 - 2.0 → High Harmonics (7th, 8th, 9th)</div>
+                <p>
+                    Each color channel controls both the amplitude and the pitch of different harmonic partials 
+                    in the synthesizer. The system uses 9 oscillators organized by color channel. Red controls 
+                    the fundamental and lower harmonics (creating the bass foundation), green controls mid harmonics 
+                    (body and warmth), and blue controls upper harmonics (brightness and texture). This creates 
+                    a spectral mapping where the color balance directly affects both the harmonic content and 
+                    the pitch range of the sound.
+                </p>
+                <div class="arrow">→ Audio: Harmonic spectrum, timbral balance, frequency content, pitch range</div>
+            </div>
+
+            <h3>RGB → Pitch Frequency Mapping</h3>
+            <div class="mapping">
+                <div class="param">Red Intensity: 0.0 - 2.0 → Pitch Range: 55 - 110 Hz (A1 to A2)</div>
+                <div class="param">Green Intensity: 0.0 - 2.0 → Pitch Range: 110 - 220 Hz (A2 to A3)</div>
+                <div class="param">Blue Intensity: 0.0 - 2.0 → Pitch Range: 220 - 440 Hz (A3 to A4)</div>
+                <p>
+                    Each RGB color channel controls a distinct pitch range. As you adjust the color intensity, 
+                    the base pitch of that channel's oscillators changes within its range. This creates a direct 
+                    mapping between color and pitch, where brighter colors produce higher pitches within their 
+                    respective ranges. The pitch mapping works in conjunction with the harmonic distribution, 
+                    so each color channel controls both the frequency and amplitude of its associated oscillators.
+                </p>
+                <div class="arrow">→ Audio: Pitch frequency, tonal center, color-to-pitch relationship</div>
+                <div class="param">Formula: <code>Red Pitch = 55 + (red / 2.0) × 55 Hz</code></div>
+                <div class="param">Formula: <code>Green Pitch = 110 + (green / 2.0) × 110 Hz</code></div>
+                <div class="param">Formula: <code>Blue Pitch = 220 + (blue / 2.0) × 220 Hz</code></div>
+                <div class="param">Harmonic Series: Each color's base pitch is multiplied by harmonic ratios (2x, 3x, etc.)</div>
+                <div class="param">Oscillator Types: Sine (red/fundamental/low), Triangle (green/mid), Sawtooth (blue/high)</div>
+            </div>
+
+            <h3>Audio Architecture</h3>
+            <div class="mapping">
+                <p>
+                    The synthesizer consists of:
+                </p>
+                <div class="param">• 9 oscillators in harmonic series (fundamental + 8 partials)</div>
+                <div class="param">• Each oscillator has random detuning for organic beating effects</div>
+                <div class="param">• 1 LFO for frequency modulation (sine wave, from particle density)</div>
+                <div class="param">• 2 wind LFOs for amplitude modulation (sine + triangle, simulating air movement)</div>
+                <div class="param">• 1 filtered noise source for random particle movement (lowpass at 2 Hz)</div>
+                <div class="param">• 1 lowpass filter per voice (timbre shaping, from particle size)</div>
+                <div class="param">• 1 shared convolution reverb (spatial effects, from optical thickness)</div>
+                <div class="param">• Master gain control (volume: 0.3)</div>
+                <p>
+                    Signal flow: Oscillators → Amplitude Modulation (Wind LFOs + Noise) → Mixer → Filter → Gain → Reverb → Master → Output
+                </p>
+                <p>
+                    Modulation routing: Frequency Modulation LFO → Oscillator frequencies | Wind LFOs + Noise → Amplitude modulation
+                </p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Real-Time Updates</h2>
+            <p>
+                All parameters update in real-time as you adjust the sliders. The visual rendering updates 
+                immediately via WebGL uniforms, and the audio synthesis parameters are continuously updated 
+                while the sound is playing. This creates a live, interactive experience where you can explore 
+                the relationship between atmospheric physics and both visual and sonic phenomena.
+            </p>
+        </div>
+
+        <div class="section">
+            <h2>Presets</h2>
+            <p>
+                The weather presets (clear, hazy, polluted, pristine) automatically adjust particle density, 
+                optical thickness, and particle size mean to simulate different atmospheric conditions. 
+                These provide starting points for exploring different sonic and visual landscapes.
+            </p>
+        </div>
+
+        <div style="margin-top: 60px; padding-top: 20px; border-top: 1px solid var(--border-color);">
+            <p style="font-size: 9px; color: var(--text-quaternary); text-align: center;">
+                Sunset Sonata — Mapping Air to Sound Parameters
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Theme toggle
+        const themeToggle = document.getElementById('themeToggle');
+        const body = document.body;
+        
+        // Load saved theme preference
+        const savedTheme = localStorage.getItem('sunsetSonataTheme');
+        if (savedTheme === 'bright') {
+            body.classList.add('bright-theme');
+            themeToggle.textContent = 'dark';
+        }
+        
+        themeToggle.addEventListener('click', () => {
+            body.classList.toggle('bright-theme');
+            const isBright = body.classList.contains('bright-theme');
+            themeToggle.textContent = isBright ? 'dark' : 'bright';
+            localStorage.setItem('sunsetSonataTheme', isBright ? 'bright' : 'dark');
+        });
+    </script>
+</body>
+</html>
+
